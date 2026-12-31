@@ -66,7 +66,7 @@ button:disabled{opacity:.35}
 <div id="player" hidden><button id="close" aria-label="Cerrar">✕</button>
 <div id="stage"><img id="art" alt=""><video id="v" muted playsinline></video><div id="lyr" hidden></div></div>
 <div id="ctrl"><div id="title"></div><input id="bar" type="range" min="0" max="1000" value="0" aria-label="Avance">
-<div id="btns"><button id="speed">1x</button><button id="sleep" aria-label="Temporizador">⏲</button><button id="lyb" aria-label="Letra">📝</button><button id="shuf" class="mode" aria-label="Aleatorio">🔀</button><button id="pprev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Pausar">▶</button><button id="pnext" aria-label="Siguiente">⏭</button><button id="rep" class="mode" aria-label="Repetir playlist">🔁</button></div></div></div>
+<div id="btns"><button id="speed">1x</button><button id="sleep" aria-label="Temporizador">⏲</button><button id="lyb" aria-label="Letra">📝</button><button id="full" aria-label="Pantalla completa">⛶</button><button id="shuf" class="mode" aria-label="Aleatorio">🔀</button><button id="pprev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Pausar">▶</button><button id="pnext" aria-label="Siguiente">⏭</button><button id="rep" class="mode" aria-label="Repetir playlist">🔁</button></div></div></div>
 <audio id="a"></audio><dialog id="dlg"></dialog>
 <script>
 const $=i=>document.getElementById(i),a=$("a"),v=$("v");
@@ -183,8 +183,9 @@ shut();say("Guardando…");
 if(!img&&s==="v")img=await frame(f);
 const i={id:uid(),name:n.value.trim()||"Sin nombre",sec:s,blob:f,img,artist:ar.value.trim(),album:al.value.trim()};items.push(i);sec=s;screen="main";open=null;render();
 try{await tx("items",x=>x.put(i));say("Guardado.")}catch{say("No se pudo guardar. Solo estará hasta que cierres.")}},"green"))}
-function showMini(){$("player").hidden=true;$("mpic").replaceChildren(pic(cur));$("mname").textContent="Estás escuchando: "+cur.name;$("mini").hidden=false}
-function stop(){a.pause();v.pause();$("player").hidden=$("mini").hidden=true}
+function showMini(){leave();$("player").hidden=true;$("mpic").replaceChildren(pic(cur));$("mname").textContent="Estás escuchando: "+cur.name;$("mini").hidden=false}
+function leave(){if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+function stop(){leave();a.pause();v.pause();$("player").hidden=$("mini").hidden=true}
 function play(i,q,small){
 $("mini").hidden=true;$("lyr").hidden=true;$("lyb").hidden=i.sec==="v";cur=i;hist[i.id]=[(hist[i.id]?.[0]||0)+1,Date.now()];keep("hist",JSON.stringify(hist));queue=q.slice();if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(i.blob);
 const isVid=i.blob.type.startsWith("video")||/\.(mp4|webm|mov|mkv|m4v)$/i.test(i.blob.name||""),full=i.sec==="v";
@@ -218,6 +219,10 @@ $("stage").onclick=e=>{const now=Date.now();clearTimeout(wait);if(now-tap<300){t
 $("sleep").onclick=()=>modal("Apagar en",...[15,30,60].map(n=>btn(n+" minutos",()=>{sleep(n);shut()})),btn("Sin temporizador",()=>{sleep(0);shut()}));
 $("close").onclick=()=>cur.sec==="s"?showMini():stop();
 $("mx").onclick=stop;
+$("full").onclick=async()=>{if(document.fullscreenElement)return leave();
+try{await $("player").requestFullscreen();if(!v.hidden&&v.videoWidth>v.videoHeight)await screen.orientation.lock("landscape")}
+catch{if(!document.fullscreenElement){if(!v.hidden&&v.webkitEnterFullscreen)v.webkitEnterFullscreen();else say("Este celular no permite pantalla completa.")}}};
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)try{screen.orientation.unlock()}catch{}});
 $("lyb").onclick=()=>$("lyr").hidden?lyrics():$("lyr").hidden=true;
 $("cfg").onclick=()=>modal("Ajustes",btn("🎨 Colores",colors),btn("💾 Guardar copia de seguridad",()=>{shut();backup()}),el("label",{className:"box"},"📂 Restaurar copia",el("input",{type:"file",hidden:true,onchange:e=>{const f=e.target.files[0];if(f){shut();restore(f)}}})));
 $("q").oninput=render;
