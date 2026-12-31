@@ -198,12 +198,24 @@ $("player").hidden=false;$("player").className=full?"vid":"";
 v.hidden=!isVid;$("art").hidden=isVid;if(!isVid){if(i.img)$("art").src=src(i.img);else $("art").removeAttribute("src")}
 v.muted=!full;media.src=url;media.playbackRate=rate;
 if(full){let p=0;try{p=+localStorage.getItem("pos:"+i.id)||0}catch{}if(p)v.addEventListener("loadedmetadata",()=>{if(cur===i&&p<v.duration-3)v.currentTime=p},{once:true})}
-if(!full&&isVid){v.src=url;v.play().catch(()=>{})}
+if(!full&&isVid){v.src=url;v.play().catch(()=>{});useAudioOnly(i)}
 media.play().catch(()=>say("No se pudo reproducir."));
 if("mediaSession" in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:i.name,artwork:i.img?[{src:src(i.img)}]:[]});
 const h={play:()=>media.play(),pause:()=>media.pause(),previoustrack:()=>step(-1),nexttrack:()=>step(1)};
 for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}}
 marks();if(small&&i.sec==="s")showMini()}
+let wurl;
+async function useAudioOnly(i){try{
+if(i.blob.size>150e6)return;
+const C=new AudioContext(),d=await C.decodeAudioData(await i.blob.arrayBuffer());C.close();
+if(cur!==i||d.duration>900)return;
+const n=Math.min(2,d.numberOfChannels),size=d.length*n*2,w=new DataView(new ArrayBuffer(44+size)),tag=(o,s)=>[...s].forEach((c,k)=>w.setUint8(o+k,c.charCodeAt(0)));
+tag(0,"RIFF");w.setUint32(4,36+size,true);tag(8,"WAVEfmt ");w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,n,true);w.setUint32(24,d.sampleRate,true);w.setUint32(28,d.sampleRate*n*2,true);w.setUint16(32,n*2,true);w.setUint16(34,16,true);tag(36,"data");w.setUint32(40,size,true);
+for(let c=0;c<n;c++){const x=d.getChannelData(c);for(let k=0;k<x.length;k++)w.setInt16(44+(k*n+c)*2,Math.max(-1,Math.min(1,x[k]))*32767,true)}
+const t=a.currentTime,p=a.paused;if(wurl)URL.revokeObjectURL(wurl);wurl=URL.createObjectURL(new Blob([w],{type:"audio/wav"}));
+a.addEventListener("loadedmetadata",()=>{if(cur!==i)return;a.currentTime=t;if(!p)a.play().catch(()=>{})},{once:true});
+a.src=wurl;a.playbackRate=rate}catch{}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&cur&&cur.sec==="s"&&!a.paused&&v.getAttribute("src"))v.play().catch(()=>{})});
 function step(n){let x=queue[queue.indexOf(cur)+n];if(!x&&n>0&&pl&&rep){if(shuf)queue=mix(base);x=queue[0]}if(x)play(x,queue,$("player").hidden)}
 $("pprev").onclick=()=>step(-1);$("pnext").onclick=()=>step(1);
 $("shuf").onclick=()=>flip("shuf");$("rep").onclick=()=>flip("rep");
