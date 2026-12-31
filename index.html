@@ -66,7 +66,7 @@ button:disabled{opacity:.35}
 <div id="player" hidden><button id="close" aria-label="Cerrar">✕</button>
 <div id="stage"><img id="art" alt=""><video id="v" muted playsinline></video><div id="lyr" hidden></div></div>
 <div id="ctrl"><div id="title"></div><input id="bar" type="range" min="0" max="1000" value="0" aria-label="Avance">
-<div id="btns"><button id="speed">1x</button><button id="sleep" aria-label="Temporizador">⏲</button><button id="lyb" aria-label="Letra">📝</button><button id="full" aria-label="Pantalla completa">⛶</button><button id="shuf" class="mode" aria-label="Aleatorio">🔀</button><button id="pprev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Pausar">▶</button><button id="pnext" aria-label="Siguiente">⏭</button><button id="rep" class="mode" aria-label="Repetir playlist">🔁</button></div></div></div>
+<div id="btns"><button id="speed">1x</button><button id="sleep" aria-label="Temporizador">⏲</button><button id="lyb" aria-label="Letra">📝</button><button id="one" class="mode" aria-label="Repetir esta" aria-pressed="false">🔂</button><button id="full" aria-label="Pantalla completa">⛶</button><button id="shuf" class="mode" aria-label="Aleatorio">🔀</button><button id="pprev" aria-label="Anterior">⏮</button><button id="pp" aria-label="Pausar">▶</button><button id="pnext" aria-label="Siguiente">⏭</button><button id="rep" class="mode" aria-label="Repetir playlist">🔁</button></div></div></div>
 <audio id="a"></audio><dialog id="dlg"></dialog>
 <script>
 const $=i=>document.getElementById(i),a=$("a"),v=$("v");
@@ -88,7 +88,10 @@ const has=(t,q=$("q").value)=>norm(t).includes(norm(q));
 let pl=false,base=[],shuf=false,rep=false;
 function mix(x){const r=x.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
 const order=i=>pl&&shuf?[i,...mix(base.filter(x=>x!==i))]:base.slice();
-function start(i,x,isList){pl=isList;base=x.slice();play(i,order(i))}
+let one=false;
+function start(i,x,isList){pl=isList;base=x.slice();
+if(cur===i&&i.sec==="s"&&!$("mini").hidden){queue=order(i);$("mini").hidden=true;$("player").hidden=false;marks();media.play().catch(()=>{});return}
+play(i,order(i))}
 function marks(){for(const id of ["shuf","pprev","pnext","rep"])$(id).hidden=!pl;
 const n=queue.indexOf(cur);$("pprev").disabled=n<=0;$("pnext").disabled=!rep&&n>=queue.length-1;
 $("shuf").className="mode"+(shuf?" on":"");$("rep").className="mode"+(rep?" on":"")}
@@ -208,7 +211,7 @@ for(const m of [a,v]){
 const mine=()=>m===media;
 m.onplay=()=>{if(!mine())return;$("pp").textContent="▶";$("pp").ariaLabel="Pausar";if(m===a&&v.src)v.play().catch(()=>{})};
 m.onpause=()=>{if(!mine())return;$("pp").textContent="⏸";$("pp").ariaLabel="Reanudar";if(m===a)v.pause()};
-m.onended=()=>{if(!mine())return;try{localStorage.removeItem("pos:"+cur.id)}catch{}step(1)};
+m.onended=()=>{if(!mine())return;try{localStorage.removeItem("pos:"+cur.id)}catch{}if(one){m.currentTime=0;m.play().catch(()=>{});return}step(1)};
 m.ontimeupdate=()=>{if(!mine())return;const t=m.currentTime;if(sleepAt&&Date.now()>=sleepAt)off();if(cur.sec==="v"&&t>0)try{localStorage.setItem("pos:"+cur.id,t)}catch{}$("bar").value=t/m.duration*1000||0;
 if(m===a&&v.src&&Math.abs(v.currentTime-t)>.4)v.currentTime=t};
 m.onerror=()=>{if(mine()&&m.getAttribute("src"))say("Tu celular no puede reproducir ese formato.")}}
@@ -219,6 +222,7 @@ $("stage").onclick=e=>{const now=Date.now();clearTimeout(wait);if(now-tap<300){t
 $("sleep").onclick=()=>modal("Apagar en",...[15,30,60].map(n=>btn(n+" minutos",()=>{sleep(n);shut()})),btn("Sin temporizador",()=>{sleep(0);shut()}));
 $("close").onclick=()=>cur.sec==="s"?showMini():stop();
 $("mx").onclick=stop;
+$("one").onclick=()=>{one=!one;$("one").className=one?"mode on":"mode";$("one").ariaPressed=String(one)};
 $("full").onclick=async()=>{if(document.fullscreenElement)return leave();
 try{await $("player").requestFullscreen();if(!v.hidden&&v.videoWidth>v.videoHeight)await screen.orientation.lock("landscape")}
 catch{if(!document.fullscreenElement){if(!v.hidden&&v.webkitEnterFullscreen)v.webkitEnterFullscreen();else say("Este celular no permite pantalla completa.")}}};
